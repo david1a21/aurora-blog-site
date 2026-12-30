@@ -1,4 +1,4 @@
-name: Build Patrick Admin iOS
+name: Build Patrick Admin IPA
 
 on:
   workflow_dispatch:
@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  simulator-build:
-    name: iOS Simulator Build
+  unsigned-ipa:
+    name: Unsigned iOS IPA
     runs-on: macos-26
     timeout-minutes: 25
 
@@ -37,30 +37,48 @@ jobs:
         working-directory: ios-admin
         run: xcodegen generate
 
-      - name: Build for iOS Simulator
+      - name: Build unsigned device app
         working-directory: ios-admin
         run: |
           set -o pipefail
-          xcodebuild \
+          xcodebuild clean build \
             -project PatrickAdmin.xcodeproj \
             -scheme PatrickAdmin \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
+            REGISTER_APP_GROUPS=NO \
+            CODE_SIGN_STYLE=Manual \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
 
-      - name: Package simulator app
-        working-directory: ios-admin/build/Build/Products/Debug-iphonesimulator
-        run: zip -r PatrickAdmin-Simulator.zip PatrickAdmin.app
+      - name: Package IPA
+        working-directory: ios-admin
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/Build/Products/Release-iphoneos -maxdepth 2 -name 'PatrickAdmin.app' -type d -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            echo "PatrickAdmin.app not found"
+            find build/Build/Products -maxdepth 4 -print
+            exit 1
+          fi
 
-      - name: Upload simulator app
+          rm -rf Payload PatrickAdmin-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/PatrickAdmin.app
+          zip -qry PatrickAdmin-unsigned.ipa Payload
+          unzip -tq PatrickAdmin-unsigned.ipa
+          ls -lh PatrickAdmin-unsigned.ipa
+
+      - name: Upload unsigned IPA
         uses: actions/upload-artifact@v4
         with:
-          name: PatrickAdmin-Simulator-app
-          path: ios-admin/build/Build/Products/Debug-iphonesimulator/PatrickAdmin-Simulator.zip
+          name: PatrickAdmin-unsigned-ipa
+          path: ios-admin/PatrickAdmin-unsigned.ipa
           if-no-files-found: error
-
-  # 真机 IPA 需要 Apple Developer 证书、描述文件和 Team ID。
-  # 在 GitHub Secrets 配置 P12_BASE64、P12_PASSWORD、PROVISIONING_PROFILE_BASE64、
-  # CODE_SIGN_IDENTITY、DEVELOPMENT_TEAM 后，可在此追加签名导出任务。
+          retention-days: 30
