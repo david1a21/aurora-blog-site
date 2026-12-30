@@ -1,0 +1,66 @@
+name: Build Patrick Admin iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, main, 'ios-admin*']
+    paths:
+      - 'ios-admin/**'
+      - '.github/workflows/ios-admin.yml'
+  pull_request:
+    paths:
+      - 'ios-admin/**'
+      - '.github/workflows/ios-admin.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  simulator-build:
+    name: iOS Simulator Build
+    runs-on: macos-26
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios-admin
+        run: xcodegen generate
+
+      - name: Build for iOS Simulator
+        working-directory: ios-admin
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PatrickAdmin.xcodeproj \
+            -scheme PatrickAdmin \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package simulator app
+        working-directory: ios-admin/build/Build/Products/Debug-iphonesimulator
+        run: zip -r PatrickAdmin-Simulator.zip PatrickAdmin.app
+
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: PatrickAdmin-Simulator-app
+          path: ios-admin/build/Build/Products/Debug-iphonesimulator/PatrickAdmin-Simulator.zip
+          if-no-files-found: error
+
+  # 真机 IPA 需要 Apple Developer 证书、描述文件和 Team ID。
+  # 在 GitHub Secrets 配置 P12_BASE64、P12_PASSWORD、PROVISIONING_PROFILE_BASE64、
+  # CODE_SIGN_IDENTITY、DEVELOPMENT_TEAM 后，可在此追加签名导出任务。
