@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Aurora Blog — 安静、高级、支持多端写作的个人博客。" />
+  <meta name="theme-color" content="#0b1020" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <title>Aurora Blog</title>
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <div class="aurora-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+    <span class="noise"></span>
+  </div>
+
+  <div class="reading-progress" id="readingProgress"></div>
+
+  <header class="site-header" id="siteHeader">
+    <div class="nav-inner">
+      <a class="brand" href="#/" aria-label="返回首页">
+        <span class="brand-mark">A</span>
+        <span class="brand-text">
+          <strong id="brandTitle">Aurora</strong>
+          <small id="brandTagline">PERSONAL JOURNAL</small>
+        </span>
+      </a>
+
+      <nav class="desktop-nav" aria-label="主导航">
+        <a href="#/" data-route="/">首页</a>
+        <a href="#/posts" data-route="/posts">文章</a>
+        <a href="#/about" data-route="/about">关于</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="icon-btn theme-toggle" id="themeToggle" aria-label="切换深浅色主题">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        </button>
+        <button class="icon-btn menu-toggle" id="menuToggle" aria-label="打开菜单" aria-expanded="false">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-menu" id="mobileMenu">
+      <a href="#/">首页</a>
+      <a href="#/posts">全部文章</a>
+      <a href="#/about">关于</a>
+    </div>
+  </header>
+
+  <main id="app" class="app-main">
+    <div class="page-loader">
+      <span></span><span></span><span></span>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong id="footerTitle">Aurora Blog</strong>
+        <p id="footerText">在光的边界，记录思想的形状。</p>
+      </div>
+      <div class="footer-links">
+        <a href="#/posts">文章</a>
+        <a href="#/about">关于</a>
+      </div>
+    </div>
+    <p class="copyright" id="copyright"></p>
+  </footer>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="config.js"></script>
+  <script src="assets/vendor/marked.min.js"></script>
+  <script src="assets/vendor/purify.min.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
