@@ -82,6 +82,7 @@ final class AdminChromeViewController: UIViewController {
     }
 
     private var keyboardVisible = false
+    private var lastTabInset: CGFloat = -1
     private var progressObservation: NSKeyValueObservation?
 
     private lazy var webView: WKWebView = {
@@ -109,32 +110,18 @@ final class AdminChromeViewController: UIViewController {
         return webView
     }()
 
-    private lazy var navigationBar: UINavigationBar = {
-        let bar = UINavigationBar()
-        bar.translatesAutoresizingMaskIntoConstraints = false
-        let appearance = UINavigationBarAppearance()
-        appearance.configureWithDefaultBackground()
-        bar.standardAppearance = appearance
-        bar.scrollEdgeAppearance = appearance
-        bar.compactAppearance = appearance
-        return bar
-    }()
-
     private lazy var tabBar: UITabBar = {
         let bar = UITabBar()
         bar.translatesAutoresizingMaskIntoConstraints = false
         bar.delegate = self
+
         let appearance = UITabBarAppearance()
         appearance.configureWithDefaultBackground()
         bar.standardAppearance = appearance
         bar.scrollEdgeAppearance = appearance
 
         let items = Tab.allCases.map {
-            UITabBarItem(
-                title: $0.title,
-                image: UIImage(systemName: $0.symbol),
-                tag: $0.rawValue
-            )
+            UITabBarItem(title: $0.title, image: UIImage(systemName: $0.symbol), tag: $0.rawValue)
         }
         bar.setItems(items, animated: false)
         bar.selectedItem = items.first
@@ -200,7 +187,7 @@ final class AdminChromeViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
 
-        setupNavigationBar()
+        setupNavigationItem()
         setupLayout()
         setupKeyboardObservers()
         setupProgressObservation()
@@ -211,7 +198,7 @@ final class AdminChromeViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        updateBottomInset()
+        syncTabBarInset()
     }
 
     deinit {
@@ -219,14 +206,12 @@ final class AdminChromeViewController: UIViewController {
         progressObservation?.invalidate()
     }
 
-    private func setupNavigationBar() {
-        let item = UINavigationItem(title: "Patrick 管理")
-        item.rightBarButtonItems = [makeMoreButton(), makeRefreshButton()]
-        navigationBar.setItems([item], animated: false)
+    private func setupNavigationItem() {
+        navigationItem.title = "Patrick 管理"
+        navigationItem.rightBarButtonItems = [makeMoreButton(), makeRefreshButton()]
     }
 
     private func setupLayout() {
-        view.addSubview(navigationBar)
         view.addSubview(webView)
         view.addSubview(progressView)
         view.addSubview(tabBar)
@@ -243,17 +228,13 @@ final class AdminChromeViewController: UIViewController {
         webBottomConstraint?.isActive = true
 
         NSLayoutConstraint.activate([
-            navigationBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            navigationBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            navigationBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-
-            progressView.topAnchor.constraint(equalTo: navigationBar.bottomAnchor),
-            progressView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            progressView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-
-            webView.topAnchor.constraint(equalTo: navigationBar.bottomAnchor),
+            webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+
+            progressView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            progressView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            progressView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
             tabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tabBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -316,7 +297,7 @@ final class AdminChromeViewController: UIViewController {
         let openBlog = UIAction(
             title: "查看博客",
             image: UIImage(systemName: "safari")
-        ) { [weak self] _ in
+        ) { _ in
             guard let url = AppConfig.blogOrigin else { return }
             UIApplication.shared.open(url)
         }
@@ -337,10 +318,7 @@ final class AdminChromeViewController: UIViewController {
         }
 
         let menu = UIMenu(title: "", children: [categories, openBlog, toggleTheme, logout])
-        return UIBarButtonItem(
-            image: UIImage(systemName: "ellipsis.circle"),
-            menu: menu
-        )
+        return UIBarButtonItem(image: UIImage(systemName: "ellipsis.circle"), menu: menu)
     }
 
     @objc private func reloadWeb() {
@@ -358,25 +336,29 @@ final class AdminChromeViewController: UIViewController {
         keyboardVisible = true
         let keyboardFrame = frameValue.cgRectValue
         let height = max(0, view.bounds.maxY - keyboardFrame.origin.y)
-        animateBottomConstant(height)
+        webBottomConstraint?.constant = -height
+        UIView.animate(withDuration: 0.22, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+            self.view.layoutIfNeeded()
+        }
     }
 
     @objc private func keyboardWillHide(_ notification: Notification) {
         keyboardVisible = false
-        updateBottomInset()
-    }
-
-    private func updateBottomInset() {
-        guard !keyboardVisible else { return }
-        let bottom: CGFloat = tabBar.isHidden ? 0 : tabBar.frame.height
-        animateBottomConstant(bottom)
-    }
-
-    private func animateBottomConstant(_ constant: CGFloat) {
-        webBottomConstraint?.constant = -constant
+        webBottomConstraint?.constant = 0
         UIView.animate(withDuration: 0.22, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
             self.view.layoutIfNeeded()
         }
+    }
+
+    private func syncTabBarInset() {
+        let inset = tabBar.isHidden ? 0 : tabBar.frame.height
+        guard abs(inset - lastTabInset) > 0.5 else { return }
+        lastTabInset = inset
+        webView.scrollView.verticalScrollIndicatorInsets.bottom = inset
+        let script = """
+        document.documentElement.style.setProperty('--native-tab-bar-height', '\(inset)px');
+        """
+        webView.evaluateJavaScript(script)
     }
 
     private func navigate(hash: String) {
@@ -405,9 +387,16 @@ final class AdminChromeViewController: UIViewController {
         return String(array[array.index(after: first)..<last])
     }
 
-    private func updateChrome(hash: String, shell: Bool) {
+    private func updateChrome(hash: String, shell: Bool, theme: String?) {
+        if let theme, !theme.isEmpty {
+            applyTheme(theme)
+        }
+
         tabBar.isHidden = !shell
         navigationItem.title = shell ? title(for: hash) : "Patrick 管理"
+        navigationItem.rightBarButtonItems = shell
+            ? [makeMoreButton(), makeRefreshButton()]
+            : [makeRefreshButton()]
 
         if shell {
             if let tab = Tab.match(hash) {
@@ -421,6 +410,20 @@ final class AdminChromeViewController: UIViewController {
         UIView.animate(withDuration: 0.2) {
             self.view.layoutIfNeeded()
         }
+    }
+
+    private func applyTheme(_ theme: String) {
+        let isDark = theme == "dark"
+        let style: UIUserInterfaceStyle = isDark ? .dark : .light
+        overrideUserInterfaceStyle = style
+        navigationController?.overrideUserInterfaceStyle = style
+
+        let background = isDark
+            ? UIColor(red: 8/255, green: 11/255, blue: 22/255, alpha: 1)
+            : UIColor(red: 244/255, green: 245/255, blue: 251/255, alpha: 1)
+        view.backgroundColor = background
+        webView.backgroundColor = background
+        webView.scrollView.backgroundColor = background
     }
 
     private func title(for hash: String) -> String {
@@ -504,9 +507,25 @@ extension AdminChromeViewController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         progressView.isHidden = true
         hideStatus()
-        webView.evaluateJavaScript("window.location.hash") { [weak self] result, _ in
-            let hash = result as? String ?? ""
-            self?.updateChrome(hash: hash, shell: false)
+        syncTabBarInset()
+        webView.evaluateJavaScript("""
+        JSON.stringify({
+          hash: location.hash,
+          theme: document.documentElement.dataset.theme || '',
+          shell: Boolean(document.querySelector('.shell'))
+        })
+        """) { [weak self] result, _ in
+            guard let self,
+                  let json = result as? String,
+                  let data = json.data(using: .utf8),
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                return
+            }
+            self.updateChrome(
+                hash: object["hash"] as? String ?? "",
+                shell: object["shell"] as? Bool ?? false,
+                theme: object["theme"] as? String
+            )
         }
     }
 
@@ -553,9 +572,11 @@ extension AdminChromeViewController: WKScriptMessageHandler {
             return
         }
 
-        let hash = body["hash"] as? String ?? ""
-        let shell = body["shell"] as? Bool ?? false
-        updateChrome(hash: hash, shell: shell)
+        updateChrome(
+            hash: body["hash"] as? String ?? "",
+            shell: body["shell"] as? Bool ?? false,
+            theme: body["theme"] as? String
+        )
     }
 }
 

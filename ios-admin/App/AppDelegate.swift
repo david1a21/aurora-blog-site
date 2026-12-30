@@ -9,7 +9,10 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         window = UIWindow(frame: UIScreen.main.bounds)
-        window?.rootViewController = AdminChromeViewController()
+        let rootViewController = AdminChromeViewController()
+        let navigationController = UINavigationController(rootViewController: rootViewController)
+        navigationController.navigationBar.prefersLargeTitles = false
+        window?.rootViewController = navigationController
         window?.makeKeyAndVisible()
         return true
     }
